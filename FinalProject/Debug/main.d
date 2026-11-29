@@ -20,6 +20,8 @@ main.obj: C:/ti/ccs2101/ccs/tools/compiler/ti-cgt-msp430_21.6.3.LTS/include/stdb
 main.obj: C:/ti/ccs2101/ccs/tools/compiler/ti-cgt-msp430_21.6.3.LTS/include/assert.h
 main.obj: ../LcdDriver/lcd_driver.h
 main.obj: C:/Users/Lucas's\ pc/workspace_ccstheia/FinalProject/GrLib/grlib/grlib.h
+main.obj: C:/ti/ccs2101/ccs/tools/compiler/ti-cgt-msp430_21.6.3.LTS/include/stdio.h
+main.obj: C:/ti/ccs2101/ccs/tools/compiler/ti-cgt-msp430_21.6.3.LTS/include/stdarg.h
 
 ../main.c:
 
@@ -60,4 +62,8 @@ C:/ti/ccs2101/ccs/tools/compiler/ti-cgt-msp430_21.6.3.LTS/include/assert.h:
 ../LcdDriver/lcd_driver.h:
 
 C:/Users/Lucas's\ pc/workspace_ccstheia/FinalProject/GrLib/grlib/grlib.h:
+
+C:/ti/ccs2101/ccs/tools/compiler/ti-cgt-msp430_21.6.3.LTS/include/stdio.h:
+
+C:/ti/ccs2101/ccs/tools/compiler/ti-cgt-msp430_21.6.3.LTS/include/stdarg.h:
 

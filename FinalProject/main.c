@@ -1,6 +1,8 @@
 #include <msp430fr6989.h> 
 #include "GrLib/grlib/grlib.h"
 #include "LcdDriver/lcd_driver.h"
+#include <stdio.h>
+
 void Initialize_ADC();
 void Initialize_Buzzer(void);
 void Buzzer_Set(unsigned char on);
@@ -13,15 +15,42 @@ void uart_write_char(unsigned char ch);
 unsigned char uart_read_char(void);
 void uart_write_number(unsigned long n);
 void uart_write_string(char *str);
-
+void Draw_Box(Graphics_Context *context, int location);
+void Clear_Box(Graphics_Context *contet, int location);
 
 #define FLAGS UCA1IFG // Contains the transmit & receive flags
 #define RXFLAG UCRXIFG // Receive flag
 #define TXFLAG UCTXIFG // Transmit flag
 #define TXBUFFER UCA1TXBUF // Transmit buffer
 #define RXBUFFER UCA1RXBUF // Receive buffer
+#define GAME_COUNT 2
 int width = 127;
 int height = 127;
+int const GAME_STATE_COUNT = 3;
+int const PLAYER_COUNT = 2;
+
+
+enum Game_Status
+{
+	Unstarted,
+	Started,
+	Ended
+};
+
+enum Player_State
+{
+	P1,
+	P2
+};
+
+typedef struct Game_State
+{
+	enum Game_Status status;
+	enum Player_State player;
+	int P1_Tiles[5];
+	int P2_Tiles[5];
+	int turn;
+}Game_State;
 
 /**
  * main.c
@@ -32,14 +61,20 @@ int main(void)
 	
 	//Initailize Variables
 	int SPI_Locations[9] = {0,1,2,3,4,5,6,7,8};
-	int i;
-	// char ADC_Direction[4] = {'U','D','L','R'};
+	int location = 0;
 	P3SEL0 &= ~BIT2;            // Joystick pushbutton on P3.2
     P3SEL1 &= ~BIT2;
     P3DIR &= ~BIT2;
     P3REN |= BIT2;              // Pull up: pressed reads 0
     P3OUT |= BIT2;
-	
+	unsigned char was_pressed = 0;
+	int active_game = 0;
+	Game_State games[GAME_COUNT] = 
+	{
+		{Unstarted, P1, {0}, {0}, 0},
+		{Unstarted, P1, {0}, {0}, 0}
+	};
+
 	Graphics_Context g_sContext;
 	PM5CTL0 &= ~LOCKLPM5;  // Enable GPIO pins
 	
@@ -51,33 +86,119 @@ int main(void)
 	Setup_LCD(&g_sContext);
 	Draw_Table(&g_sContext);
 
+	Draw_Box(&g_sContext, 0);//Initial highlighted box
+
 	while(1)
 	{
 		unsigned int x, y;
+		//Highlight location box
+		Draw_Box(&g_sContext, location);
         ADC12CTL0 |= ADC12SC;
         while (ADC12CTL1 & ADC12BUSY) { }
         x = ADC12MEM0;
         y = ADC12MEM1;
+    	unsigned char pressed = ((P3IN & BIT2) == 0);
+		if(pressed && !was_pressed)
+		{
+			if(games[active_game].player == 0)
+			{
+				Draw_Circle(&g_sContext, location);
+			}
+			else
+			{
+				Draw_Box(&g_sContext, location);
+			}
+		}
+		was_pressed = pressed;
+		//X default = about 2000, far left = 0, far right = 4000
+		//Y default = about 2200, top = 4000, bottom = 0
+		if(x < 1000 && (location % 3) != 0)//Makes sure it isn't left side
+		{
+			//Move box to the left
+			Clear_Box(&g_sContext, location--);
+			Draw_Box(&g_sContext, location);
+		}
+		else if(x > 3000 && !(location == 2 || location == 5 || location == 8))//Checks if on right side
+		{
+			//Move box to the right
+			Clear_Box(&g_sContext, location++);
+			Draw_Box(&g_sContext, location);
+		}
+		else if(y < 1000 && (location + 3 <= 8))//Checks by seeing if adding 3 is still in bounds
+		{
+			//Move box down
+			Clear_Box(&g_sContext, location);
+			location += 3;
+			Draw_Box(&g_sContext, location);
+		}
+		else if(y > 3000 && (location - 3 >= 0))//Checks to see if it is in bounds
+		{
+			//Move box up
+			Clear_Box(&g_sContext, location);
+			location -= 3;
+			Draw_Box(&g_sContext, location);
+		}
 		
+		m__delay_cycles(200000);
 	} 
 	return 0;
 }
 
+//Clears Box off location
+//Adapts to dimensions
+void Clear_Box(Graphics_Context *context, int location)
+{
+	int col = location % 3;
+	int row = location / 3;
 
+	int left   = col * 128 / 3 + 4;
+	int right  = (col + 1) * 128 / 3 - 4;
+	int top    = row * 128 / 3 + 4;
+	int bottom = (row + 1) * 128 / 3 - 4;
+
+	Graphics_Rectangle box = {left, top, right, bottom};
+	Graphics_setForegroundColor(context, GRAPHICS_COLOR_BLACK);
+	Graphics_drawRectangle(context, &box);
+	Graphics_setForegroundColor(context, GRAPHICS_COLOR_WHITE);
+}
+
+
+//Draws the box based on location
+//Adapts to dimensions
+void Draw_Box(Graphics_Context *context, int location)
+{
+	int col = location % 3;
+	int row = location / 3;
+
+	int left   = col * 128 / 3 + 4;
+	int right  = (col + 1) * 128 / 3 - 4;
+	int top    = row * 128 / 3 + 4;
+	int bottom = (row + 1) * 128 / 3 - 4;
+
+	Graphics_Rectangle box = {left, top, right, bottom};
+	Graphics_setForegroundColor(context, GRAPHICS_COLOR_PURPLE);
+	Graphics_drawRectangle(context, &box);
+	Graphics_setForegroundColor(context, GRAPHICS_COLOR_WHITE);
+}
 
 //Draws a X based on the location
 //Adapts to the dimensions
 void Draw_X(Graphics_Context *context, int location)
 {
-    int col = location % 3;
-    int row = location / 3;
-    int cx = width / 6 + col * (width / 3);
-    int cy = height / 6 + row * (height / 3);
-    int dx = width / 9;
-    int dy = height / 9;
+	int col = location % 3;
+	int row = location / 3;
 
-    Graphics_drawLine(context, cx-dx, cy-dy, cx+dx, cy+dy);
-    Graphics_drawLine(context, cx+dx, cy-dy, cx-dx, cy+dy);
+	int left   = col * 128 / 3;
+	int right  = (col + 1) * 128 / 3 - 1;
+	int top    = row * 128 / 3;
+	int bottom = (row + 1) * 128 / 3 - 1;
+
+	int cx = (left + right) / 2;
+	int cy = (top + bottom) / 2;
+	int size = 10; 
+
+	Graphics_drawLine(context, cx-size, cy-size, cx+size, cy+size);
+	Graphics_drawLine(context, cx+size, cy-size, cx-size, cy+size);
 }
 
 //Draws the intial 3x3 grid 
@@ -105,9 +226,10 @@ void Draw_Table(Graphics_Context *g_sContext)
 //Can use width or height / 9
 void Draw_Circle(Graphics_Context *g_sContext, int location)
 {
-	int x = width/6 + width/3 *((location + 1) % 3);
+	int size = 10;  
+	int x = width/6 + width/3 *(location  % 3);
 	int y = width/6 + width/3 * (location / 3);
-	Graphics_drawCircle(g_sContext, x, y, width/9);
+	Graphics_drawCircle(g_sContext, x, y, size);
 }
 
 void Initialize_Buzzer(void)
