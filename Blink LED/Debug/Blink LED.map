@@ -1,7 +1,7 @@
 ******************************************************************************
                   MSP430 Linker PC v21.6.3                     
 ******************************************************************************
->> Linked Tue Nov  3 16:11:19 2026
+>> Linked Sat Nov 28 18:35:12 2026
 
 OUTPUT FILE NAME:   <Blink LED.out>
 ENTRY POINT SYMBOL: "_c_int00_noinit_noargs_mpu"  address: 00004400

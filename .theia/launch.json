@@ -116,6 +116,12 @@
                     ]
                 }
             ]
+        },
+        {
+            "name": "CCS Attach",
+            "type": "ccs-debug",
+            "request": "launch",
+            "targetConfig": "C:\\Users\\Lucas's pc\\workspace_ccstheia\\FinalProject\\targetConfigs\\MSP430FR6989.ccxml"
         }
     ]
 }

@@ -4,6 +4,24 @@
 void Initialize_ADC();
 void Initialize_Buzzer(void);
 void Buzzer_Set(unsigned char on);
+void Setup_LCD(Graphics_Context *g_sContext);
+void Draw_Circle(Graphics_Context *g_sContext, int location);
+void Draw_Table(Graphics_Context *g_sContext);
+void Draw_X(Graphics_Context *g_sContext, int location);
+void Initialize_UART();
+void uart_write_char(unsigned char ch);
+unsigned char uart_read_char(void);
+void uart_write_number(unsigned long n);
+void uart_write_string(char *str);
+
+
+#define FLAGS UCA1IFG // Contains the transmit & receive flags
+#define RXFLAG UCRXIFG // Receive flag
+#define TXFLAG UCTXIFG // Transmit flag
+#define TXBUFFER UCA1TXBUF // Transmit buffer
+#define RXBUFFER UCA1RXBUF // Receive buffer
+int width = 127;
+int height = 127;
 
 /**
  * main.c
@@ -11,18 +29,86 @@ void Buzzer_Set(unsigned char on);
 int main(void)
 {
 	WDTCTL = WDTPW | WDTHOLD;	// stop watchdog timer
+	
+	//Initailize Variables
+	int SPI_Locations[9] = {0,1,2,3,4,5,6,7,8};
+	int i;
+	// char ADC_Direction[4] = {'U','D','L','R'};
+	P3SEL0 &= ~BIT2;            // Joystick pushbutton on P3.2
+    P3SEL1 &= ~BIT2;
+    P3DIR &= ~BIT2;
+    P3REN |= BIT2;              // Pull up: pressed reads 0
+    P3OUT |= BIT2;
+	
+	Graphics_Context g_sContext;
+	PM5CTL0 &= ~LOCKLPM5;  // Enable GPIO pins
+	
 	//Initialize Functions
 	Initialize_ADC();
 	Initialize_Buzzer();
+    Initialize_UART();
 
-	//Initailize Variables
-	// int SPI_Locations[9] = [0,1,2,3,4,5,6,7,8];
-	// char ADC_Direction[4] = ['U','D','L','R'];
-	PM5CTL0 &= ~LOCKLPM5;  // Enable GPIO pins
+	Setup_LCD(&g_sContext);
+	Draw_Table(&g_sContext);
 
+	while(1)
+	{
+		unsigned int x, y;
+        ADC12CTL0 |= ADC12SC;
+        while (ADC12CTL1 & ADC12BUSY) { }
+        x = ADC12MEM0;
+        y = ADC12MEM1;
+		
+	} 
 	return 0;
 }
 
+
+
+//Draws a X based on the location
+//Adapts to the dimensions
+void Draw_X(Graphics_Context *context, int location)
+{
+    int col = location % 3;
+    int row = location / 3;
+    int cx = width / 6 + col * (width / 3);
+    int cy = height / 6 + row * (height / 3);
+    int dx = width / 9;
+    int dy = height / 9;
+
+    Graphics_drawLine(context, cx-dx, cy-dy, cx+dx, cy+dy);
+    Graphics_drawLine(context, cx+dx, cy-dy, cx-dx, cy+dy);
+}
+
+//Draws the intial 3x3 grid 
+//Lines are 2 pixels wide
+//Adapts to dimensions
+void Draw_Table(Graphics_Context *g_sContext)
+{
+	//Vertical
+	Graphics_drawLineV(g_sContext, width/3, 0, height);
+	Graphics_drawLineV(g_sContext, 1 + width/3, 0, height);	
+
+	Graphics_drawLineV(g_sContext, 2 * width/3, 0, height);
+	Graphics_drawLineV(g_sContext, 1 + 2 * width/3, 0, height);	
+
+	//Horizontal
+	Graphics_drawLineH(g_sContext, 0, width, height/3);
+	Graphics_drawLineH(g_sContext, 0, width, 1 + height/3);
+
+	Graphics_drawLineH(g_sContext, 0, width, 2 * height/3);
+	Graphics_drawLineH(g_sContext, 0, width, 1 + 2 * height/3);
+}
+
+//Draws circle based on the squares 0-8 
+//Adapts to the width and height of LCD
+//Can use width or height / 9
+void Draw_Circle(Graphics_Context *g_sContext, int location)
+{
+	int x = width/6 + width/3 *((location + 1) % 3);
+	int y = width/6 + width/3 * (location / 3);
+	Graphics_drawCircle(g_sContext, x, y, width/9);
+}
 
 void Initialize_Buzzer(void)
 {
@@ -84,3 +170,75 @@ void Buzzer_Set(unsigned char on)
     else
         P2SEL0 &= ~BIT7;       // GPIO low silences the buzzer
 }
+
+void Setup_LCD(Graphics_Context *g_sContext)
+{
+	//Crystal
+	Crystalfontz128x128_Init(); 
+	Crystalfontz128x128_SetOrientation(0);
+	//Drivers
+	Graphics_initContext(g_sContext, &g_sCrystalfontz128x128);
+	Graphics_setBackgroundColor(g_sContext, GRAPHICS_COLOR_BLACK);
+	Graphics_setForegroundColor(g_sContext, GRAPHICS_COLOR_WHITE);
+	Graphics_clearDisplay(g_sContext);
+}
+
+
+void Initialize_UART()
+{
+    // Configure pins to UART functionality
+    P3SEL1 &= ~(BIT4|BIT5);
+    P3SEL0 |= (BIT4|BIT5);
+    PM5CTL0 &= ~LOCKLPM5;
+    // Main configuration register
+    UCA1CTLW0 = UCSWRST;
+    UCA1CTLW0 |= UCSSEL_2; // Set clock to SMCLK
+    // Configure the clock dividers and modulators (and enable oversampling)
+    UCA1BRW = 6; // divider
+    // Modulators: UCBRF = 8 = 1000 --> UCBRF3 (bit #3)
+    // UCBRS = 0x20 = 0010 0000 = UCBRS5 (bit #5)
+    UCA1MCTLW = UCBRF3 | UCBRS5 | UCOS16;
+    // Exit the reset state
+    UCA1CTLW0 &= ~UCSWRST;
+}
+
+void uart_write_char(unsigned char ch)
+{
+    while((FLAGS & TXFLAG) == 0){}
+    TXBUFFER = ch;
+    return;
+}
+
+unsigned char uart_read_char(void)
+{
+    unsigned char temp;
+    if((FLAGS & RXFLAG) == 0)
+    {
+        return 0;
+    }
+    temp = RXBUFFER;
+    return temp;
+}
+
+void uart_write_number(unsigned long n)
+{
+    char digits[100];
+    int count = 0;
+    do{
+        digits[count++] = (n % 10) + '0';
+        n = n / 10;
+    }while(n != 0);
+    while (count > 0)
+    {
+        uart_write_char(digits[--count]);
+    }
+}
+
+void uart_write_string(char *str)
+{
+    while(*str != '\0')
+    {
+        uart_write_char(*str++);
+    }
+}
+
