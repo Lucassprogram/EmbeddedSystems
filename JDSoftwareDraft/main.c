@@ -20,7 +20,8 @@ int main(void)
   P2OUT &= ~BIT3;
   while (1)
   {
-    Duty = (Duty + 10) % 100;
+    // Scale the potentiometer reading to a 0-100% PWM duty cycle.
+    Duty = ((unsigned long)ADC_Read() * 100UL) / 1023UL;
     Send_LCD(0x40, Read_Compute_Distance());
     P2OUT ^= BIT3; //Blink Led
     Delay(DELAY_1s / 2);

@@ -77,6 +77,7 @@
             "name": "JDSoftwareDraft",
             "type": "ccs-debug",
             "request": "launch",
+            "targetConfig": "C:\\Users\\Lucas's pc\\workspace_ccstheia\\JDSoftwareDraft\\targetConfigs\\MSP430G2553.ccxml",
             "projectInfo": {
                 "name": "JDSoftwareDraft",
                 "resourceId": "/JDSoftwareDraft"

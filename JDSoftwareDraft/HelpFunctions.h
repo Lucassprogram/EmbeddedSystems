@@ -36,8 +36,47 @@ void Set_LCD_Cursor_NoTimer(char location)
 
 void Send_LCD(int location, char* data)
 {
+    char row[17];
+    char duty_text[5];
+    unsigned int data_len = 0;
+    unsigned int duty_len = 0;
+    unsigned int max_data;
+    unsigned int source;
+    unsigned int column = 0;
+    unsigned int compact = 0;
+
+    sprintf(duty_text, "%d%%", (int)Duty);
+    while (duty_text[duty_len] != '\0') {
+        duty_len++;
+    }
+    max_data = 16 - duty_len;
+
+    while (data_len < 32 && data[data_len] != '\0') {
+        data_len++;
+    }
+    // Save a column by removing the gap between mm and inches if needed.
+    compact = (data_len > max_data);
+
+    for (column = 0; column < 16; column++) {
+        row[column] = ' ';
+    }
+    row[16] = '\0';
+
+    column = 0;
+    for (source = 0; source < data_len && column < max_data; source++) {
+        if (compact && source >= 2 && data[source] == ' ' &&
+            data[source - 1] == 'm' && data[source - 2] == 'm') {
+            compact = 0;
+            continue;
+        }
+        row[column++] = data[source];
+    }
+    for (source = 0; source < duty_len; source++) {
+        row[16 - duty_len + source] = duty_text[source];
+    }
+
     Set_LCD_Cursor_NoTimer((char)location);
-    LCD_String(data);
+    LCD_String(row);
 }
 
 char* Read_Compute_Distance()
